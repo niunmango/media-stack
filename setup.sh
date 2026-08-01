@@ -8,6 +8,7 @@
 #   4. Levanta el stack ($COMPOSE_CLI up -d).
 #   5. Espera a que las apps generen sus configs e inyecta los URL base / subpaths.
 #   6. Reinicia las apps necesarias y muestra el estado final.
+#   7. Ofrece opcionalmente generar Quadlets de systemd (en caso de usar Podman) para auto-inicio al boot.
 
 set -euo pipefail
 
@@ -59,6 +60,39 @@ main() {
   # 5. Resumen de estado
   log "Paso 4/4: Verificando estado de los contenedores..."
   ${COMPOSE_CLI} ps
+  echo
+
+  # 6. Opción de generación de Quadlets (Solo Podman)
+  if [ "${CONTAINER_CLI}" = "podman" ]; then
+    log "========================================================"
+    log "  Integración de Inicio en Arranque con Systemd (Quadlets)"
+    log "========================================================"
+    log "Un Quadlet es el estándar nativo de Podman para integrar contenedores"
+    log "directamente con systemd."
+    log "Al generar los archivos Quadlet, todo este stack de medios se iniciará"
+    log "automáticamente como un servicio del sistema al encender/reiniciar"
+    log "la máquina (boot), sin requerir abrir una terminal ni iniciar sesión."
+    echo
+
+    local create_quadlets="${GENERATE_QUADLETS:-}"
+    if [ -z "${create_quadlets}" ] && [ -t 0 ]; then
+      read -rp "[?] ¿Deseas generar los archivos Quadlet para inicio automático al boot? (s/N): " choice
+      case "$choice" in
+        [sS][iI]|[sS]|[yY][eE][sS]|[yY]) create_quadlets="true" ;;
+        *) create_quadlets="false" ;;
+      esac
+    fi
+
+    if [ "${create_quadlets}" = "true" ]; then
+      log "Generando archivos Quadlet..."
+      bash "${SCRIPT_DIR}/scripts/generate-quadlets.sh"
+    else
+      warn "Omisión de la generación de Quadlets. Podés generarlos en cualquier momento ejecutando:"
+      warn "  bash scripts/generate-quadlets.sh"
+    fi
+  else
+    log "En Docker, los contenedores utilizan 'restart: unless-stopped' gestionado por el demonio dockerd al arranque del sistema."
+  fi
 
   echo
   log "========================================================"

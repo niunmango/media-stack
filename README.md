@@ -31,11 +31,12 @@ La estructura interna de carpetas sigue la convención de [TRaSH Guides](https:/
 - Puertos **80**, **443**, **8080**, **9117** y **8191** abiertos
 - Un dominio público (recomendado para HTTPS) o entradas de DNS local — el stack funciona con `http://localhost` también, pero el HTTPS automático necesita un dominio real
 
-## Soporte Podman (Rootless)
+## Soporte Podman (Rootless) y Quadlets
 
 El repositorio cuenta con detección automática de runtime (**Podman** o **Docker**):
 - Si se detecta **Podman**, todos los scripts ajustan automáticamente los comandos y verifican que el puerto mínimo para contenedores rootless permita abrir los puertos 80 y 443 de Caddy.
 - Si `net.ipv4.ip_unprivileged_port_start` es mayor a 80, **el script lo avisará por pantalla** e intentará aplicar la configuración mediante `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80`.
+- **Integración con Systemd (Quadlets):** En Podman, Podman Quadlet es el mecanismo nativo para integrar contenedores con `systemd`. Al finalizar el `setup.sh` (o ejecutando `bash scripts/generate-quadlets.sh`), se pueden generar los archivos `.container` en `~/.config/containers/systemd/` para que todo el stack inicie automáticamente al arrancar la máquina (boot).
 - Podés forzar el motor a utilizar seteando la variable de entorno `CONTAINER_CLI=podman` o `CONTAINER_CLI=docker`.
 
 ## Inicio rápido
