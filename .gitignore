@@ -1,7 +1,22 @@
-# Configs y data son grandes / sensibles
+# Configs y data (archivos sensibles y de medios)
 config/
 data/
 *.log
-.DS_Store
+
+# Archivos de entorno y credenciales
 .env
+.env.*
+!.env.example
+
+# Archivos del sistema operativo y editores
+.DS_Store
+Thumbs.db
 *.swp
+*.swo
+*~
+*.bak
+*.tmp
+
+# Configuraciones de IDEs
+.idea/
+.vscode/

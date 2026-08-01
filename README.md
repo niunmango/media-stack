@@ -160,28 +160,86 @@ Las apps corren con `PUID=1000` / `PGID=1000` (típico del primer usuario en Ubu
 
 Caddy está listo para HTTPS automático vía Let's Encrypt. Para activarlo, apuntá un dominio real a tu servidor (registro A en DNS) y editá el `caddy/Caddyfile` para agregar el `email` y el dominio. Mirá la [doc de Caddy](https://caddyserver.com/docs/automatic-https).
 
-## Configuración inicial
+## Configuración inicial por Web (Paso a Paso)
 
-Una vez que el stack está arriba y accesible:
+Una vez que el stack está corriendo (`./setup.sh`), seguí este orden de configuración a través de las interfaces web (basado en la guía de [Pelado Nerd](https://www.youtube.com/watch?v=kSx2W34abKs)):
 
-1. **Jackett** (en `:9117`) — `Add Indexer` y agregá tus trackers favoritos. Copiate el Torznab feed URL de cada indexer (botón "Copy Feed" en la lista de indexers).
-2. **Sonarr / Radarr** — `Settings → Indexers → Add → Torznab` (no "Prowlarr"). Pegá el Torznab feed URL de Jackett y la API key (`Settings → Dashboard` en Jackett, arriba a la derecha).
-3. **FlareSolverr** — andá a `:8191` y verificá que responde JSON con `{"msg":"..."}` (no requiere config). Después en cada app (Sonarr/Radarr) andá a `Settings → Indexers → [tu indexer] → Tags` y activá el tag `flaresolverr` (o el que use la app), y en `Settings → Indexer Proxies → Add → FlareSolverr` poné `http://flaresolverr:8191/`. Esto permite que los indexers con CloudflareChallenge funcionen.
-
-> 📘 Para el setup detallado de indexers (cómo agregar trackers en Jackett, configurar FlareSolverr por indexer, conectar los feeds Torznab en Sonarr/Radarr, categorías y troubleshooting), ver [`docs/INDEXERS.md`](docs/INDEXERS.md).
-4. **Sonarr / Radarr** — `Settings → Media Management → Root Folders` y agregá:
-   - Sonarr: `/data/series`
-   - Radarr: `/data/movies`
-5. **Sonarr / Radarr** — `Settings → Download Clients → Add → qBittorrent`. Hostname: `qbittorrent` (resolución por la red interna), puerto `8080`. Los *arr no necesitan tocar el puerto publicado en el host, solo el nombre del service.
-6. **qBittorrent** (en `:8080`) — iniciá sesión con la contraseña temporal que imprime el container en los logs:
+### 1. qBittorrent (`http://tu-servidor:8080`)
+1. **Contraseña inicial**: Obtené la clave temporal impresa en los logs ejecutando:
    ```bash
-   podman logs qbittorrent | grep -i 'temporary password' # o docker logs
+   podman logs qbittorrent | grep -i 'temporary password'   # o docker logs
    ```
-   Cambiala apenas entres. Después andá a `Tools → Options → Downloads` y poné `Default Save Path = /data/torrents` (sin subcarpeta — los *arr la arman solitos al asignar la descarga).
-7. **Jellyfin** — agregá bibliotecas apuntando a `/data/media/movies`, `/data/media/series`, `/data/media/music`.
-8. **Bazarr** — `Settings → Sonarr/Radarr → Connect` (pegá la API key de cada app).
-9. **Jellyseerr** — conectalo a Jellyfin (API key en `Dashboard → API Keys`) y a Sonarr/Radarr.
-10. **Wizarr** — generá links de invitación desde la UI web para sumar amigos o familia.
+2. **Iniciar sesión**: Usuario `admin` y la clave temporal obtenida.
+3. **Cambiar clave**: Ir a **Herramientas ➔ Opciones ➔ Web UI** (Tools ➔ Options ➔ Web UI) y cambiar la clave predeterminada.
+4. **Ruta por defecto**: En **Opciones ➔ Descargas** (Downloads), establecer **Ruta de guardado predeterminada**:
+   - `Default Save Path`: `/data/torrents`
+
+---
+
+### 2. Jackett (`http://tu-servidor:9117`)
+1. **API Key**: Copiá la **API Key** ubicada en la esquina superior derecha del panel de Jackett.
+2. **Agregar Indexers**: Hacé clic en **Add Indexer** y buscá tus trackers de torrents preferidos (públicos o privados).
+3. **Obtener URLs Torznab**: En la lista de indexers agregados, hacé clic en el botón **Copy Feed** de cada tracker para copiar su URL de feed Torznab.
+
+---
+
+### 3. Sonarr — Series (`http://tu-servidor/sonarr`)
+1. **Carpeta Raíz**: Ir a **Settings ➔ Media Management ➔ Root Folders** ➔ Hacé clic en `Add Root Folder` y agregá:
+   - `/data/media/series`
+2. **Cliente de Descargas**: Ir a **Settings ➔ Download Clients ➔ Add (+) ➔ qBittorrent**:
+   - **Name**: `qBittorrent`
+   - **Host**: `qbittorrent`
+   - **Port**: `8080`
+   - Hacé clic en **Test** y luego en **Save**.
+3. **Indexers**: Ir a **Settings ➔ Indexers ➔ Add (+) ➔ Torznab**:
+   - **Name**: Nombre del tracker.
+   - **URL**: Pegá la URL de feed Torznab copiada de Jackett.
+   - **API Key**: Pegá la API Key de Jackett.
+   - Hacé clic en **Test** y **Save**.
+
+---
+
+### 4. Radarr — Películas (`http://tu-servidor/radarr`)
+1. **Carpeta Raíz**: Ir a **Settings ➔ Media Management ➔ Root Folders** ➔ Agregar:
+   - `/data/media/movies`
+2. **Perfil de Calidad (Opcional - Máximo 1080p)**:
+   - Ir a **Settings ➔ Quality Profiles**.
+   - Abrir el perfil en uso y desmarcar las casillas `2160p` / `4K` si querés limitar las descargas únicamente a calidad 1080p.
+3. **Cliente de Descargas**: Ir a **Settings ➔ Download Clients ➔ Add (+) ➔ qBittorrent**:
+   - **Host**: `qbittorrent`
+   - **Port**: `8080`
+4. **Indexers**: Ir a **Settings ➔ Indexers ➔ Add (+) ➔ Torznab** y agregar tus trackers desde Jackett igual que en Sonarr.
+
+---
+
+### 5. Jellyfin — Servidor de Medios (`http://tu-servidor/jellyfin`)
+1. **Asistente inicial**: Crear la cuenta del usuario administrador.
+2. **Agregar Bibliotecas**: En **Panel de control (Dashboard) ➔ Bibliotecas**:
+   - **Series**: Tipo *Programas de TV*, agregar la carpeta `/data/media/series`.
+   - **Películas**: Tipo *Películas*, agregar la carpeta `/data/media/movies`.
+   - **Música**: Tipo *Música*, agregar la carpeta `/data/media/music`.
+3. **Refrescar**: Ejecutar **Escanear biblioteca multimedia** para indexar todo el contenido.
+
+---
+
+### 6. Bazarr — Subtítulos (`http://tu-servidor/bazarr`)
+1. Ir a **Settings ➔ Sonarr / Radarr**:
+   - **Sonarr**: Host `sonarr`, Port `8989`, URL Base `/sonarr`, pegar la API Key de Sonarr (`Settings ➔ General`).
+   - **Radarr**: Host `radarr`, Port `7878`, URL Base `/radarr`, pegar la API Key de Radarr.
+2. En **Settings ➔ Subtitles ➔ Providers**, agregar tus proveedores de subtítulos (ej. OpenSubtitles).
+
+---
+
+### 7. Jellyseerr — Solicitudes (`http://tu-servidor/jellyseerr`)
+1. **Iniciar sesión**: Conectarlo con tu servidor de **Jellyfin** usando la URL `http://jellyfin:8096/jellyfin` y tus credenciales.
+2. **Vincular Sonarr y Radarr**: Configurar las conexiones con Sonarr y Radarr para que los usuarios puedan solicitar películas y series directamente desde la interfaz.
+
+---
+
+### 8. Wizarr — Invitaciones (`http://tu-servidor/wizarr`)
+1. Crear la cuenta de administrador.
+2. En **Settings ➔ General**, verificar la URL de la aplicación (`http://tu-servidor/wizarr`).
+3. Generar enlaces de invitación para compartir el acceso a Jellyfin con amigos o familiares.
 
 ## Operaciones diarias
 

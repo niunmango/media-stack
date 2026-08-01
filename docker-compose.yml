@@ -86,6 +86,7 @@ services:
       # TRaSH layout: Sonarr ve /data entero para que los hardlinks funcionen
       # y los moves desde /data/torrents a /data/media sean atómicos.
       - ${DATA_DIR:-./data}:/data:z
+      - ${DATA_DIR:-./data}/torrents:/downloads:z
     networks:
       - proxy
 
@@ -102,6 +103,7 @@ services:
     volumes:
       - ${CONFIG_DIR:-./config}/radarr:/config:z
       - ${DATA_DIR:-./data}:/data:z
+      - ${DATA_DIR:-./data}/torrents:/downloads:z
     networks:
       - proxy
 

@@ -14,10 +14,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Cargar el detector de runtime
-# shellcheck source=scripts/detect-runtime.sh
-source "${SCRIPT_DIR}/scripts/detect-runtime.sh"
-
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 RED='\033[0;31m'
@@ -27,16 +23,33 @@ log()  { printf "${GREEN}[+]${NC} %s\n" "$*"; }
 warn() { printf "${YELLOW}[!]${NC} %s\n" "$*"; }
 err()  { printf "${RED}[x]${NC} %s\n" "$*"; }
 
+# Trap de errores con número de línea
+trap 'err "Error crítico en la línea $LINENO al ejecutar setup.sh"; exit 1' ERR
+
+# Cargar el detector de runtime
+# shellcheck source=scripts/detect-runtime.sh
+if [ -f "${SCRIPT_DIR}/scripts/detect-runtime.sh" ]; then
+  source "${SCRIPT_DIR}/scripts/detect-runtime.sh"
+else
+  err "No se encontró scripts/detect-runtime.sh en ${SCRIPT_DIR}"
+  exit 1
+fi
+
 main() {
   log "========================================================"
-  log "  Iniciando instalación del Media Stack (${CONTAINER_CLI})"
+  log "  Iniciando instalación del Media Stack (${CONTAINER_CLI:-desconocido})"
   log "========================================================"
   echo
 
   # 1. Crear archivo .env si no existe
   if [ ! -f "${SCRIPT_DIR}/.env" ]; then
     log "Creando .env a partir de .env.example..."
-    cp "${SCRIPT_DIR}/.env.example" "${SCRIPT_DIR}/.env"
+    if [ -f "${SCRIPT_DIR}/.env.example" ]; then
+      cp "${SCRIPT_DIR}/.env.example" "${SCRIPT_DIR}/.env"
+    else
+      err "Archivo .env.example no encontrado en ${SCRIPT_DIR}"
+      exit 1
+    fi
   else
     log "Archivo .env ya existente."
   fi
@@ -44,26 +57,37 @@ main() {
 
   # 2. Inicializar carpetas de datos
   log "Paso 1/4: Inicializando estructura de directorios de datos..."
-  bash "${SCRIPT_DIR}/scripts/init-data-dirs.sh"
+  if ! bash "${SCRIPT_DIR}/scripts/init-data-dirs.sh"; then
+    err "Falló la inicialización de carpetas de datos (scripts/init-data-dirs.sh)."
+    exit 1
+  fi
   echo
 
   # 3. Levantar los contenedores
   log "Paso 2/4: Levantando el stack con '${COMPOSE_CLI} up -d'..."
-  ${COMPOSE_CLI} up -d
+  if ! ${COMPOSE_CLI} up -d; then
+    err "Falló el comando '${COMPOSE_CLI} up -d'. Verifique que el servicio de contenedores esté corriendo."
+    exit 1
+  fi
   echo
 
   # 4. Configurar URLs Base / Subpaths
   log "Paso 3/4: Configurando URLs Base para Caddy..."
-  bash "${SCRIPT_DIR}/scripts/configure-base-urls.sh"
+  if ! bash "${SCRIPT_DIR}/scripts/configure-base-urls.sh"; then
+    err "Falló la configuración de URLs Base (scripts/configure-base-urls.sh)."
+    exit 1
+  fi
   echo
 
   # 5. Resumen de estado
   log "Paso 4/4: Verificando estado de los contenedores..."
-  ${COMPOSE_CLI} ps
+  if ! ${COMPOSE_CLI} ps; then
+    warn "No se pudo obtener el estado final con '${COMPOSE_CLI} ps'."
+  fi
   echo
 
   # 6. Opción de generación de Quadlets (Solo Podman)
-  if [ "${CONTAINER_CLI}" = "podman" ]; then
+  if [ "${CONTAINER_CLI:-}" = "podman" ]; then
     log "========================================================"
     log "  Integración de Inicio en Arranque con Systemd (Quadlets)"
     log "========================================================"
@@ -85,7 +109,9 @@ main() {
 
     if [ "${create_quadlets}" = "true" ]; then
       log "Generando archivos Quadlet..."
-      bash "${SCRIPT_DIR}/scripts/generate-quadlets.sh"
+      if ! bash "${SCRIPT_DIR}/scripts/generate-quadlets.sh"; then
+        warn "Ocurrió un error durante la generación de Quadlets."
+      fi
     else
       warn "Omisión de la generación de Quadlets. Podés generarlos en cualquier momento ejecutando:"
       warn "  bash scripts/generate-quadlets.sh"
