@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Configura las "Base URL" / "UrlBase" de cada app para que matcheen
-# los subpaths de Caddy (/jellyfin, /sonarr, /radarr, etc.).
+# los subpaths de Caddy (/jellyfin, /sonarr, /radarr, etc.) y ajusta
+# las rutas por defecto de qBittorrent (/data/torrents).
 #
 # Después de esto, cada app responde SOLO en su subpath:
 #   http://<IP>/jellyfin   → Jellyfin (con BaseUrl=/jellyfin)
@@ -107,8 +108,25 @@ set_urlbase_bazarr() {
   "
 }
 
+set_qbittorrent_savepath() {
+  local container="$1"
+  local path="/config/qBittorrent/qBittorrent.conf"
+  if ${CONTAINER_CLI} exec "$container" test -f "$path" 2>/dev/null; then
+    log "Configurando ruta por defecto de descargas en qBittorrent (/data/torrents)..."
+    ${CONTAINER_CLI} exec "$container" bash -c "
+      if grep -q '/downloads' '${path}'; then
+        sed -i 's|/downloads/incomplete|/data/torrents/incomplete|g' '${path}'
+        sed -i 's|/downloads|/data/torrents|g' '${path}'
+        echo '  qBittorrent SavePath actualizado a /data/torrents'
+      else
+        echo '  qBittorrent SavePath ya estaba configurado en /data/torrents (no-op)'
+      fi
+    "
+  fi
+}
+
 restart_apps() {
-  log "Reiniciando apps para que apliquen los nuevos URL Base..."
+  log "Reiniciando apps para que apliquen las nuevas configuraciones..."
   for c in "$@"; do
     if ${CONTAINER_CLI} ps -q -f name="^/?${c}\$" | grep -q .; then
       ${CONTAINER_CLI} restart "$c" >/dev/null
@@ -144,6 +162,10 @@ main() {
   set_baseurl_jellyfin jellyfin /config/network.xml /jellyfin
   echo
 
+  # qBittorrent (SavePath en qBittorrent.conf)
+  set_qbittorrent_savepath qbittorrent
+  echo
+
   # Jellyseerr: depende de la versión. Si soporta APP_BASE_URL como env var,
   # hay que setearlo en el compose antes del primer boot. Si no, queda en root.
   warn "Jellyseerr: verificar si soporta APP_BASE_URL como env var. Si no, queda accesible solo en root"
@@ -154,7 +176,7 @@ main() {
   echo
 
   # Restart apps para que apliquen cambios
-  restart_apps sonarr radarr bazarr jellyfin
+  restart_apps sonarr radarr bazarr jellyfin qbittorrent
 
   echo
   log "============================================"
