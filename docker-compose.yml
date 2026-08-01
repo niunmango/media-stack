@@ -49,6 +49,7 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
+      - UMASK=002
       - TZ=America/Argentina/Mendoza
       - AUTO_UPDATE=true
     volumes:
@@ -78,6 +79,7 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
+      - UMASK=002
       - TZ=America/Argentina/Mendoza
     volumes:
       - ${CONFIG_DIR:-./config}/sonarr:/config:z
@@ -95,6 +97,7 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
+      - UMASK=002
       - TZ=America/Argentina/Mendoza
     volumes:
       - ${CONFIG_DIR:-./config}/radarr:/config:z
@@ -110,6 +113,7 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
+      - UMASK=002
       - TZ=America/Argentina/Mendoza
     volumes:
       - ${CONFIG_DIR:-./config}/bazarr:/config:z
@@ -134,6 +138,7 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
+      - UMASK=002
       - TZ=America/Argentina/Mendoza
       - WEBUI_PORT=8080
     volumes:
@@ -152,6 +157,7 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
+      - UMASK=002
       - TZ=America/Argentina/Mendoza
       - JELLYFIN_PublishedServerUrl=http://localhost:8096
     volumes:
@@ -169,6 +175,7 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
+      - UMASK=002
       - TZ=America/Argentina/Mendoza
       - LOG_LEVEL=info
     volumes:
@@ -185,6 +192,7 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
+      - UMASK=002
       - TZ=America/Argentina/Mendoza
       - APPLICATION_ROOT=/wizarr
     volumes:

@@ -4,7 +4,7 @@
 #
 # Por qué existe este script: data/ está en .gitignore (los archivos de medios
 # son grandes y personales), entonces la estructura no se puede clonar del repo.
-# Este script la recrea de cero.
+# Este script la recrea de cero y asegura permisos de escritura para Podman/Docker.
 #
 # Uso:
 #   ./scripts/init-data-dirs.sh           # usa ./data (default)
@@ -20,6 +20,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/detect-runtime.sh"
 
 DATA_DIR="${DATA_DIR:-./data}"
+CONFIG_DIR="${CONFIG_DIR:-./config}"
 
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -40,6 +41,13 @@ main() {
   for kind in movies series music; do
     mkdir -p "${DATA_DIR}/media/${kind}"
   done
+
+  # Config directory
+  mkdir -p "${CONFIG_DIR}"
+
+  # Ajustar permisos para evitar Permission Denied en Podman Rootless (donde UID 1000 se mapea diferente)
+  log "Ajustando permisos de escritura (chmod -R 777) en ${DATA_DIR} y ${CONFIG_DIR} para Podman/Docker..."
+  chmod -R 777 "${DATA_DIR}" "${CONFIG_DIR}" 2>/dev/null || true
 
   log "Estructura creada:"
   if command -v tree >/dev/null 2>&1; then

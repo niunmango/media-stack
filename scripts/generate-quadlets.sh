@@ -45,6 +45,9 @@ main() {
   data_dir_abs="$(cd "${DATA_DIR:-./data}" 2>/dev/null && pwd || readlink -f "${DATA_DIR:-./data}")"
   local project_dir_abs="${SCRIPT_DIR}"
 
+  log_info "Asegurando permisos 777 en ${data_dir_abs} y ${config_dir_abs}..."
+  chmod -R 777 "${data_dir_abs}" "${config_dir_abs}" 2>/dev/null || true
+
   log_info "Generando archivos Quadlet en: ${target_dir}"
 
   # 1. Red de Podman (proxy.network)
@@ -98,6 +101,7 @@ Image=lscr.io/linuxserver/jackett:latest
 PublishPort=9117:9117
 Environment=PUID=1000
 Environment=PGID=1000
+Environment=UMASK=002
 Environment=TZ=America/Argentina/Mendoza
 Environment=AUTO_UPDATE=true
 Volume=${config_dir_abs}/jackett:/config:z
@@ -138,6 +142,7 @@ ContainerName=sonarr
 Image=lscr.io/linuxserver/sonarr:latest
 Environment=PUID=1000
 Environment=PGID=1000
+Environment=UMASK=002
 Environment=TZ=America/Argentina/Mendoza
 Volume=${config_dir_abs}/sonarr:/config:z
 Volume=${data_dir_abs}:/data:z
@@ -159,6 +164,7 @@ ContainerName=radarr
 Image=lscr.io/linuxserver/radarr:latest
 Environment=PUID=1000
 Environment=PGID=1000
+Environment=UMASK=002
 Environment=TZ=America/Argentina/Mendoza
 Volume=${config_dir_abs}/radarr:/config:z
 Volume=${data_dir_abs}:/data:z
@@ -180,6 +186,7 @@ ContainerName=bazarr
 Image=lscr.io/linuxserver/bazarr:latest
 Environment=PUID=1000
 Environment=PGID=1000
+Environment=UMASK=002
 Environment=TZ=America/Argentina/Mendoza
 Volume=${config_dir_abs}/bazarr:/config:z
 Volume=${data_dir_abs}/media:/data/media:z
@@ -202,6 +209,7 @@ Image=lscr.io/linuxserver/qbittorrent:latest
 PublishPort=8080:8080
 Environment=PUID=1000
 Environment=PGID=1000
+Environment=UMASK=002
 Environment=TZ=America/Argentina/Mendoza
 Environment=WEBUI_PORT=8080
 Volume=${config_dir_abs}/qbittorrent:/config:z
@@ -224,6 +232,7 @@ ContainerName=jellyfin
 Image=lscr.io/linuxserver/jellyfin:latest
 Environment=PUID=1000
 Environment=PGID=1000
+Environment=UMASK=002
 Environment=TZ=America/Argentina/Mendoza
 Environment=JELLYFIN_PublishedServerUrl=http://localhost:8096
 Volume=${config_dir_abs}/jellyfin:/config:z
@@ -246,6 +255,7 @@ ContainerName=jellyseerr
 Image=docker.io/fallenbagel/jellyseerr:latest
 Environment=PUID=1000
 Environment=PGID=1000
+Environment=UMASK=002
 Environment=TZ=America/Argentina/Mendoza
 Environment=LOG_LEVEL=info
 Volume=${config_dir_abs}/jellyseerr:/app/config:z
@@ -267,6 +277,7 @@ ContainerName=wizarr
 Image=docker.io/pablokbs/wizarr
 Environment=PUID=1000
 Environment=PGID=1000
+Environment=UMASK=002
 Environment=TZ=America/Argentina/Mendoza
 Environment=APPLICATION_ROOT=/wizarr
 Volume=${config_dir_abs}/wizarr:/config:z
