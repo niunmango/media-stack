@@ -40,6 +40,20 @@ El repositorio cuenta con detección automática de runtime (**Podman** o **Dock
 
 ## Inicio rápido
 
+### Opción 1: Instalación automática en una sola pasada (Recomendada)
+
+Ejecutá el script de instalación automática. Este script se encarga de crear el `.env`, detectar **Podman** o **Docker**, configurar los puertos < 1024 (avisando por pantalla si se requiere `sudo`), crear las carpetas de datos, levantar los contenedores, configurar los URL Base y reiniciar los servicios automáticamente:
+
+```bash
+git clone https://github.com/Pelado-Nerdworks/media-stack.git
+cd media-stack
+./setup.sh
+```
+
+---
+
+### Opción 2: Instalación paso a paso
+
 1. Cloná el repo:
 
    ```bash
