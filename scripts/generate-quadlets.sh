@@ -214,6 +214,7 @@ Environment=TZ=America/Argentina/Mendoza
 Environment=WEBUI_PORT=8080
 Volume=${config_dir_abs}/qbittorrent:/config:z
 Volume=${data_dir_abs}/torrents:/data/torrents:z
+Volume=${data_dir_abs}/torrents:/downloads:z
 Network=media-proxy.network
 
 [Install]
@@ -277,7 +278,6 @@ ContainerName=wizarr
 Image=docker.io/pablokbs/wizarr
 Environment=PUID=1000
 Environment=PGID=1000
-Environment=UMASK=002
 Environment=TZ=America/Argentina/Mendoza
 Environment=APPLICATION_ROOT=/wizarr
 Volume=${config_dir_abs}/wizarr:/config:z

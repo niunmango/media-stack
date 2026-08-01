@@ -127,8 +127,7 @@ services:
 
   # === Downloads ===
   # qBittorrent se expone DIRECTO en :8080 del host, sin pasar por Caddy.
-  # No soporta subpath de forma estable (las URLs internas del HTML son relativas
-  # y rompen cuando Caddy strippea el prefijo). Es la práctica estándar.
+  # Se mapean tanto /data/torrents como /downloads para compatibilidad completa.
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
     container_name: qbittorrent
@@ -143,9 +142,8 @@ services:
       - WEBUI_PORT=8080
     volumes:
       - ${CONFIG_DIR:-./config}/qbittorrent:/config:z
-      # qBittorrent solo escribe en /data/torrents. Los *arr mueven los archivos
-      # terminados a /data/media vía hardlink + delete del original.
       - ${DATA_DIR:-./data}/torrents:/data/torrents:z
+      - ${DATA_DIR:-./data}/torrents:/downloads:z
     networks:
       - proxy
 
