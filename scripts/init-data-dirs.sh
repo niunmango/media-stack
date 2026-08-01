@@ -14,6 +14,11 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Detector de runtime (Podman vs Docker)
+# shellcheck source=scripts/detect-runtime.sh
+source "${SCRIPT_DIR}/detect-runtime.sh"
+
 DATA_DIR="${DATA_DIR:-./data}"
 
 GREEN='\033[0;32m'
@@ -44,7 +49,7 @@ main() {
   fi
 
   echo
-  warn "Próximo paso: docker compose up -d"
+  warn "Próximo paso: ${COMPOSE_CLI:-docker compose} up -d"
   warn "Luego: bash scripts/configure-base-urls.sh (para los subpaths)"
 }
 

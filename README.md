@@ -1,6 +1,6 @@
 # Media Stack — Jellyfin + *arr auto-hospedado
 
-Stack completo en Docker para correr tu propio servidor de medios en casa: películas, series, música, subtítulos, descargas y una UI estilo Netflix para pedir contenido, todo detrás de un único reverse proxy con routing por path.
+Stack completo en Docker/Podman para correr tu propio servidor de medios en casa: películas, series, música, subtítulos, descargas y una UI estilo Netflix para pedir contenido, todo detrás de un único reverse proxy con routing por path.
 
 ## ¿Qué incluye?
 
@@ -26,10 +26,17 @@ La estructura interna de carpetas sigue la convención de [TRaSH Guides](https:/
 
 ## Requisitos
 
-- Servidor Linux (o VM) con **Docker 24+** y **Docker Compose v2**
+- Servidor Linux (o VM) con **Docker 24+** (y Docker Compose v2) o **Podman 4+** (y `podman-compose`)
 - ~20 GB libres en disco para configs y descargas (más si vas a tener una biblioteca grande)
 - Puertos **80**, **443**, **8080**, **9117** y **8191** abiertos
 - Un dominio público (recomendado para HTTPS) o entradas de DNS local — el stack funciona con `http://localhost` también, pero el HTTPS automático necesita un dominio real
+
+## Soporte Podman (Rootless)
+
+El repositorio cuenta con detección automática de runtime (**Podman** o **Docker**):
+- Si se detecta **Podman**, todos los scripts ajustan automáticamente los comandos y verifican que el puerto mínimo para contenedores rootless permita abrir los puertos 80 y 443 de Caddy.
+- Si `net.ipv4.ip_unprivileged_port_start` es mayor a 80, **el script lo avisará por pantalla** e intentará aplicar la configuración mediante `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80`.
+- Podés forzar el motor a utilizar seteando la variable de entorno `CONTAINER_CLI=podman` o `CONTAINER_CLI=docker`.
 
 ## Inicio rápido
 
@@ -48,16 +55,21 @@ La estructura interna de carpetas sigue la convención de [TRaSH Guides](https:/
 
    Por defecto, las configs se guardan en `./config/` y las descargas/bibliotecas en `./data/`. Editá `.env` si querés apuntarlas a otro lado (ver [Configuración](#configuración) más abajo).
 
-3. Inicializá la estructura de `data/` (necesario una sola vez; `data/` está en `.gitignore` así que la tenés que crear vos):
+3. Inicializá la estructura de `data/` y verifica los requisitos del sistema:
 
    ```bash
    bash scripts/init-data-dirs.sh
    ```
 
-   Esto crea `data/torrents/{movies,series,music}` (staging) y `data/media/{movies,series,music}` (biblioteca final) siguiendo la convención de TRaSH Guides. Es idempotente. Ver [docs/DATA_LAYOUT.md](docs/DATA_LAYOUT.md) para el detalle.
+   Esto detecta si usás **Podman** o **Docker**, configura si hace falta los puertos < 1024 (avisando por pantalla si requiere `sudo`), y crea `data/torrents/{movies,series,music}` (staging) y `data/media/{movies,series,music}` (biblioteca final) siguiendo la convención de TRaSH Guides. Es idempotente. Ver [docs/DATA_LAYOUT.md](docs/DATA_LAYOUT.md) para el detalle.
 
 4. Levantá el stack:
 
+   Con **Podman**:
+   ```bash
+   podman-compose up -d
+   ```
+   Con **Docker**:
    ```bash
    docker compose up -d
    ```
@@ -72,6 +84,11 @@ La estructura interna de carpetas sigue la convención de [TRaSH Guides](https:/
 
 6. Reiniciá las apps para que tomen las nuevas URLs:
 
+   Con **Podman**:
+   ```bash
+   podman-compose restart
+   ```
+   Con **Docker**:
    ```bash
    docker compose restart
    ```
@@ -110,8 +127,8 @@ Después mové el contenido existente:
 ```bash
 rsync -av ./config/ /srv/media-stack/config/
 rsync -av ./data/ /srv/media-stack/data/
-docker compose down
-docker compose up -d
+podman-compose down # o docker compose down
+podman-compose up -d # o docker compose up -d
 ```
 
 `./config/` y `./data/` están en `.gitignore`, así no se filtran datos personales al repo.
@@ -140,10 +157,10 @@ Una vez que el stack está arriba y accesible:
 4. **Sonarr / Radarr** — `Settings → Media Management → Root Folders` y agregá:
    - Sonarr: `/data/series`
    - Radarr: `/data/movies`
-5. **Sonarr / Radarr** — `Settings → Download Clients → Add → qBittorrent`. Hostname: `qbittorrent` (resolución por la red Docker interna), puerto `8080`. Los *arr no necesitan tocar el puerto publicado en el host, solo el nombre del service.
+5. **Sonarr / Radarr** — `Settings → Download Clients → Add → qBittorrent`. Hostname: `qbittorrent` (resolución por la red interna), puerto `8080`. Los *arr no necesitan tocar el puerto publicado en el host, solo el nombre del service.
 6. **qBittorrent** (en `:8080`) — iniciá sesión con la contraseña temporal que imprime el container en los logs:
    ```bash
-   docker logs qbittorrent | grep -i 'temporary password'
+   podman logs qbittorrent | grep -i 'temporary password' # o docker logs
    ```
    Cambiala apenas entres. Después andá a `Tools → Options → Downloads` y poné `Default Save Path = /data/torrents` (sin subcarpeta — los *arr la arman solitos al asignar la descarga).
 7. **Jellyfin** — agregá bibliotecas apuntando a `/data/media/movies`, `/data/media/series`, `/data/media/music`.
@@ -155,32 +172,33 @@ Una vez que el stack está arriba y accesible:
 
 ```bash
 # Ver qué está corriendo
-docker compose ps
+podman-compose ps  # o docker compose ps
 
 # Ver logs en vivo de una app
-docker compose logs -f jellyfin
+podman-compose logs -f jellyfin  # o docker compose logs -f jellyfin
 
 # Actualizar una imagen
-docker compose pull sonarr
-docker compose up -d sonarr
+podman-compose pull sonarr
+podman-compose up -d sonarr
 
 # Actualizar todo
-docker compose pull
-docker compose up -d
+podman-compose pull
+podman-compose up -d
 
 # Frenar el stack (conserva configs y datos)
-docker compose down
+podman-compose down
 
 # Frenar y borrar TODO — configs incluidas (¡destructivo!)
-docker compose down -v
+podman-compose down -v
 ```
 
 ## Troubleshooting
 
-- **La app muestra página en blanco o 404 después de `docker compose up`.** Probablemente no se aplicó la config de subpath. Corré `bash scripts/configure-base-urls.sh` y después `docker compose restart`.
-- **qBittorrent / Jackett piden contraseña y no la aceptás.** Son contraseñas temporales que imprimen los containers en el primer arranque. Sacalas con `docker logs qbittorrent` o `docker logs jackett`.
-- **Caddy devuelve 502 / no llega a las apps.** Verificá que Caddy esté arriba (`docker compose ps caddy`) y que los demás containers estén en la red `proxy` (lo están por default).
-- **Caddy se queja de "Caddyfile is a directory" o todos los subpaths devuelven 404.** El bind mount no encontró el archivo en el host y Docker creó un directorio vacío adentro del contenedor. Asegurate de haber clonado el repo con `caddy/Caddyfile` presente (no debe estar ignorado por `.gitignore`). Si no existe, copialo manualmente a `./caddy/Caddyfile` y reintenta `docker compose up -d --force-recreate caddy`.
+- **La app muestra página en blanco o 404 después de `podman-compose up`.** Probablemente no se aplicó la config de subpath. Corré `bash scripts/configure-base-urls.sh` y después `podman-compose restart`.
+- **qBittorrent / Jackett piden contraseña y no la aceptás.** Son contraseñas temporales que imprimen los containers en el primer arranque. Sacalas con `podman logs qbittorrent` o `podman logs jackett`.
+- **Caddy devuelve 502 / no llega a las apps.** Verificá que Caddy esté arriba (`podman-compose ps caddy`) y que los demás containers estén en la red `proxy` (lo están por default).
+- **En Podman rootless Caddy falla al iniciar con "permission denied" en puerto 80/443.** Ejecutá `bash scripts/detect-runtime.sh` o `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80`.
+- **Caddy se queja de "Caddyfile is a directory" o todos los subpaths devuelven 404.** El bind mount no encontró el archivo en el host y el motor creó un directorio vacío adentro del contenedor. Asegurate de haber clonado el repo con `caddy/Caddyfile` presente (no debe estar ignorado por `.gitignore`). Si no existe, copialo manualmente a `./caddy/Caddyfile` y reintenta `podman-compose up -d --force-recreate caddy`.
 - **Errores de "Permission denied" escribiendo a `/data/torrents` o `/data/media`.** Los valores `PUID`/`PGID` en `docker-compose.yml` no coinciden con tu usuario del host. Actualizalos y reiniciá.
 - **"Address already in use" en los puertos 80/443/8080/9117/8191.** Hay otro servicio ocupando esos puertos. Frenalo o cambialos en `docker-compose.yml`.
 - **Los *arr no encuentran las descargas / Jellyfin no muestra archivos nuevos.** Mirá [docs/DATA_LAYOUT.md](docs/DATA_LAYOUT.md): cada *arr necesita el Root Folder correcto y qBittorrent tiene que tener como Default Save Path `/data/torrents`.
@@ -212,13 +230,15 @@ media-stack/
 │       ├── series/
 │       └── music/
 ├── scripts/
-│   ├── init-data-dirs.sh         # crea la estructura de data/ (idempotente)
-│   └── configure-base-urls.sh    # setea los subpaths en cada app post-boot
+│   ├── detect-runtime.sh         # auto-detecta Podman/Docker y configura puertos < 1024
+│   ├── init-data-dirs.sh         # crea la estructura de data/ y verifica runtime (idempotente)
+│   └── configure-base-urls.sh    # setea los subpaths en cada app post-boot usando $CONTAINER_CLI
 ├── docs/
 │   ├── DATA_LAYOUT.md            # explica por qué la estructura sigue TRaSH Guides
 │   └── INDEXERS.md               # setup detallado de Jackett, FlareSolverr e indexers
 ├── architecture.excalidraw       # diagrama top-down del stack
 ├── docker-compose.yml
+├── podman-compose.yml -> docker-compose.yml
 ├── .env.example
 ├── .gitignore
 └── README.md

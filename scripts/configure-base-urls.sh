@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Configura las "Base URL" / "UrlBase" de cada app para que matcheen
-# los subpaths de Traefik (/jellyfin, /sonarr, /radarr, etc.).
+# los subpaths de Caddy (/jellyfin, /sonarr, /radarr, etc.).
 #
 # Después de esto, cada app responde SOLO en su subpath:
 #   http://<IP>/jellyfin   → Jellyfin (con BaseUrl=/jellyfin)
@@ -17,10 +17,15 @@
 #   ./scripts/configure-base-urls.sh
 #
 # Requiere:
-#   - El stack ya levantado (docker compose up -d)
+#   - El stack ya levantado (podman-compose up -d / docker compose up -d)
 #   - Los containers ya booteados al menos una vez (para que exista config.xml)
 
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Detector de runtime (Podman vs Docker)
+# shellcheck source=scripts/detect-runtime.sh
+source "${SCRIPT_DIR}/detect-runtime.sh"
 
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -37,7 +42,7 @@ wait_for_config() {
   local timeout="${3:-120}"
   log "Esperando que ${container} genere ${path}..."
   for i in $(seq 1 "$timeout"); do
-    if docker exec "$container" test -f "$path" 2>/dev/null; then
+    if ${CONTAINER_CLI} exec "$container" test -f "$path" 2>/dev/null; then
       log "  ${container}: ${path} listo (${i}s)"
       return 0
     fi
@@ -52,7 +57,7 @@ set_urlbase_xml() {
   local container="$1"
   local path="$2"
   local value="$3"
-  docker exec "$container" bash -c "
+  ${CONTAINER_CLI} exec "$container" bash -c "
     if grep -q '<UrlBase></UrlBase>' '${path}'; then
       sed -i 's|<UrlBase></UrlBase>|<UrlBase>${value}</UrlBase>|' '${path}'
       echo '  UrlBase actualizado a ${value}'
@@ -69,7 +74,7 @@ set_baseurl_jellyfin() {
   local container="$1"
   local path="$2"
   local value="$3"
-  docker exec "$container" bash -c "
+  ${CONTAINER_CLI} exec "$container" bash -c "
     if grep -q '<BaseUrl>${value}</BaseUrl>' '${path}'; then
       echo '  BaseUrl ya estaba en ${value} (no-op)'
     elif grep -q '<BaseUrl></BaseUrl>' '${path}'; then
@@ -88,7 +93,7 @@ set_urlbase_bazarr() {
   local container="$1"
   local path="$2"
   local value="$3"
-  docker exec "$container" bash -c "
+  ${CONTAINER_CLI} exec "$container" bash -c "
     if grep -qE '^url_base:[[:space:]]*${value}' '${path}'; then
       echo '  Bazarr url_base ya estaba en ${value} (no-op)'
     elif grep -qE '^url_base:' '${path}'; then
@@ -105,8 +110,8 @@ set_urlbase_bazarr() {
 restart_apps() {
   log "Reiniciando apps para que apliquen los nuevos URL Base..."
   for c in "$@"; do
-    if docker ps -q -f name="^/${c}\$" >/dev/null 2>&1; then
-      docker restart "$c" >/dev/null
+    if ${CONTAINER_CLI} ps -q -f name="^/?${c}\$" | grep -q .; then
+      ${CONTAINER_CLI} restart "$c" >/dev/null
       log "  ${c}: reiniciado"
     else
       warn "  ${c}: no estaba corriendo, skip"
@@ -116,7 +121,7 @@ restart_apps() {
 
 main() {
   log "============================================"
-  log "  Configurando URL Base del *arr stack"
+  log "  Configurando URL Base del *arr stack (${CONTAINER_CLI})"
   log "============================================"
   echo
 
