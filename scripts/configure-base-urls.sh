@@ -90,18 +90,17 @@ set_baseurl_jellyfin() {
 }
 
 set_urlbase_bazarr() {
-  # Bazarr: usa config.yaml, la key url_base puede no existir
+  # Bazarr: usa config.yaml (general -> base_url en v1.6+ y url_base)
   local container="$1"
   local path="$2"
   local value="$3"
   ${CONTAINER_CLI} exec "$container" bash -c "
-    if grep -qE '^url_base:[[:space:]]*${value}' '${path}'; then
-      echo '  Bazarr url_base ya estaba en ${value} (no-op)'
-    elif grep -qE '^url_base:' '${path}'; then
-      sed -i 's|^url_base:.*|url_base: ${value}|' '${path}'
-      echo '  Bazarr url_base actualizado'
+    if grep -qE '^[[:space:]]*base_url:[[:space:]]*${value}' '${path}'; then
+      echo '  Bazarr base_url ya estaba en ${value} (no-op)'
+    elif grep -qE '^[[:space:]]*base_url:' '${path}'; then
+      sed -i 's|^[[:space:]]*base_url:.*|  base_url: ${value}|' '${path}'
+      echo '  Bazarr base_url actualizado en config.yaml'
     else
-      # No existe — agregar al final del archivo (Bazarr acepta YAML top-level)
       echo 'url_base: ${value}' >> '${path}'
       echo '  Bazarr url_base agregado al final del YAML'
     fi
